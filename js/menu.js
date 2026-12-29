@@ -132,7 +132,7 @@ export class MenuController {
 
       const info = document.createElement("div");
       info.className = "level-card-info";
-      info.innerHTML = `<h3>${lvl.id}. ${lvl.name}</h3><p>${lvl.description}</p>`;
+      info.innerHTML = `<h3>${lvl.id}. ${lvl.name} <span class="menu-badge">${lvl.difficulty}</span></h3><p>${lvl.description} · Grid ${lvl.gridCols}×${lvl.gridRows} · Energy ${lvl.energyBudget} u</p>`;
 
       const meta = document.createElement("div");
       meta.className = "level-card-meta";

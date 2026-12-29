@@ -204,9 +204,16 @@ class Game {
   loadLevel(index) {
     this.levelIndex = Math.max(0, Math.min(index, getLevelCount() - 1));
     this.level = getLevelByIndex(this.levelIndex);
+    this.grid = new GridSystem(
+      this.level.gridCols || 16,
+      this.level.gridRows || 10,
+      36
+    );
+    this.grid.resize(this.renderer.width, this.renderer.height);
+    this.cursor = null;
     this.menu.close();
     this.resetLevel();
-    this.setToast(`${this.level.name}: click to place mycelium nodes and trace a closed loop.`);
+    this.setToast(`${this.level.name} (${this.level.difficulty}): place mycelium nodes and trace a closed loop.`);
   }
 
   _onResize() {
