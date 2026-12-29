@@ -1,5 +1,7 @@
 /**
- * Handles pointer and keyboard input on the game canvas.
+ * Handles mouse, touch, and keyboard input on the game canvas.
+ * Supports WASD / Arrow navigation, Space / click placement,
+ * Enter close & measure, Z undo, R clear, and Escape / P pause handling.
  */
 
 export class InputHandler {
@@ -45,7 +47,9 @@ export class InputHandler {
   }
 
   _onPointerDown(event) {
-    if (event.button !== 0) return;
+    // Allow primary mouse button and touch/pen taps
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
     const point = this._getCanvasPoint(event);
     this.pointer.x = point.x;
     this.pointer.y = point.y;
@@ -59,13 +63,51 @@ export class InputHandler {
   }
 
   _onKeyDown(event) {
+    // Ignore typing inside form elements
+    const tag = event.target?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
     const key = event.key.toLowerCase();
-    if (key === "z") {
+
+    // Navigation keys (allow key repeat for smooth grid movement)
+    if (key === "arrowup" || key === "w") {
+      event.preventDefault();
+      this.callbacks.onMoveCursor?.(0, -1);
+      return;
+    }
+    if (key === "arrowdown" || key === "s") {
+      event.preventDefault();
+      this.callbacks.onMoveCursor?.(0, 1);
+      return;
+    }
+    if (key === "arrowleft" || key === "a") {
+      event.preventDefault();
+      this.callbacks.onMoveCursor?.(-1, 0);
+      return;
+    }
+    if (key === "arrowright" || key === "d") {
+      event.preventDefault();
+      this.callbacks.onMoveCursor?.(1, 0);
+      return;
+    }
+
+    // Prevent accidental double-triggers on action keys
+    if (event.repeat) return;
+
+    if (event.code === "Space" || key === " ") {
+      event.preventDefault();
+      this.callbacks.onPlaceAtCursor?.();
+    } else if (key === "enter") {
+      event.preventDefault();
+      this.callbacks.onCloseLoop?.();
+    } else if (key === "z") {
       this.callbacks.onUndo?.();
     } else if (key === "r") {
       this.callbacks.onReset?.();
-    } else if (key === "enter") {
-      this.callbacks.onCloseLoop?.();
+    } else if (key === "p") {
+      this.callbacks.onPauseToggle?.();
+    } else if (key === "escape") {
+      this.callbacks.onEscape?.();
     }
   }
 }

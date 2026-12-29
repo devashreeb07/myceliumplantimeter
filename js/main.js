@@ -79,8 +79,39 @@ class Game {
     });
 
     this.input = new InputHandler(this.canvas, {
+      onPointerMove: (point) => {
+        if (!this.menu.isOpen() && !this.paused) {
+          const snapped = this.grid.snapToGrid(point.x, point.y);
+          this.cursor = { gx: snapped.gx, gy: snapped.gy };
+        }
+      },
       onPlaceNode: (point) => {
-        if (!this.menu.isOpen() && !this.paused) this.handlePlaceNode(point);
+        if (!this.menu.isOpen() && !this.paused) {
+          const snapped = this.grid.snapToGrid(point.x, point.y);
+          this.cursor = { gx: snapped.gx, gy: snapped.gy };
+          this.handlePlaceNode(point);
+        }
+      },
+      onMoveCursor: (dx, dy) => {
+        if (this.menu.isOpen() || this.paused) return;
+        const current = this.cursor || {
+          gx: Math.floor(this.grid.cols / 2),
+          gy: Math.floor(this.grid.rows / 2),
+        };
+        const gx = Math.max(0, Math.min(this.grid.cols, current.gx + dx));
+        const gy = Math.max(0, Math.min(this.grid.rows, current.gy + dy));
+        this.cursor = { gx, gy };
+        const screen = this.grid.gridToScreen(gx, gy);
+        this.input.pointer = { x: screen.x, y: screen.y, inside: true };
+      },
+      onPlaceAtCursor: () => {
+        if (this.menu.isOpen() || this.paused) return;
+        const c = this.cursor || {
+          gx: Math.floor(this.grid.cols / 2),
+          gy: Math.floor(this.grid.rows / 2),
+        };
+        const screen = this.grid.gridToScreen(c.gx, c.gy);
+        this.handlePlaceNode(screen);
       },
       onUndo: () => {
         if (!this.menu.isOpen() && !this.paused) this.undoNode();
@@ -90,6 +121,18 @@ class Game {
       },
       onReset: () => {
         if (!this.menu.isOpen() && !this.paused) this.resetLevel();
+      },
+      onPauseToggle: () => {
+        if (!this.menu.isOpen()) this.togglePause();
+      },
+      onEscape: () => {
+        if (this.paused) {
+          this.setPaused(false);
+        } else if (this.menu.isOpen()) {
+          this.menu.showScreen("main");
+        } else {
+          this.togglePause();
+        }
       },
     });
 
@@ -119,21 +162,6 @@ class Game {
     this.ui.btnPauseMenu.addEventListener("click", () => {
       this.setPaused(false);
       this.menu.open("main", this.progress);
-    });
-
-    window.addEventListener("keydown", (event) => {
-      const key = event.key.toLowerCase();
-      if (event.key === "Escape") {
-        if (this.paused) {
-          this.setPaused(false);
-        } else if (this.menu.isOpen()) {
-          this.menu.showScreen("main");
-        } else {
-          this.menu.open("main", this.progress);
-        }
-      } else if (key === "p" && !this.menu.isOpen()) {
-        this.togglePause();
-      }
     });
 
     this.menu.attach();
