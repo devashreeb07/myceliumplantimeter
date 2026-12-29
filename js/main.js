@@ -448,19 +448,26 @@ class Game {
     );
 
     const accuracyPct = Math.round(result.accuracy * 100);
-    const timeLimit = (this.levelIndex + 2) * 60; // 120s, 180s, 240s
-    const remainingSecs = Math.max(0, timeLimit - this.elapsedSeconds);
+    const energyPct = Math.round(this.energy.getRatio() * 100);
     const starText = "★".repeat(awardedStars) + "☆".repeat(3 - awardedStars);
 
-    this.ui.resultsBadge.textContent = levelPassed ? "Level Complete" : "Try Again";
-    this.ui.resultsTitle.textContent = this.level.name;
+    const completionMessages = {
+      1: "LEVEL 1 COMPLETE! LEVEL 2 UNLOCKED!",
+      2: "LEVEL 2 COMPLETED! LEVEL 3 UNLOCKED!",
+      3: "GAME COMPLETED! CONGRATULATIONS",
+    };
+
+    this.ui.resultsBadge.textContent = levelPassed ? "Complete" : "Try Again";
+    this.ui.resultsTitle.textContent = levelPassed
+      ? completionMessages[this.level.id] || this.level.name
+      : `${this.level.name} — Objectives Incomplete`;
     this.ui.resultsStars.textContent = starText;
     this.ui.resScore.textContent = String(result.total);
     this.ui.resAccuracy.textContent = `${accuracyPct}%`;
     this.ui.resArea.textContent = `${this.getCurrentArea().toFixed(1)} / ${this.getTargetArea()} u²`;
     this.ui.resLength.textContent = `${totalLength.toFixed(1)} u`;
     this.ui.resTime.textContent = this.formatTimer(this.elapsedSeconds);
-    this.ui.resRemaining.textContent = this.formatTimer(remainingSecs);
+    this.ui.resRemaining.textContent = `${Math.round(this.energy.current)}/${this.level.energyBudget} (${energyPct}%)`;
     this.ui.btnResultsNext.classList.toggle(
       "hidden",
       !levelPassed || this.levelIndex >= getLevelCount() - 1
