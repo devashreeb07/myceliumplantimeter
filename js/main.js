@@ -229,6 +229,9 @@ class Game {
   }
 
   getTargetArea() {
+    if (typeof this.level.targetArea === "number") {
+      return this.level.targetArea;
+    }
     return Math.round(this.grid.getTotalArea() * this.level.targetAreaRatio);
   }
 
