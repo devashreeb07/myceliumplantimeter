@@ -2,14 +2,50 @@
  * Local storage persistence for player progress and high scores.
  */
 
-const STORAGE_KEY = "mycelium_planimeter_save_v1";
+const STORAGE_KEY = "mycelium_planimeter_save_v2";
+const SCHEMA_VERSION = 2;
+const VALID_LEVEL_IDS = new Set([1, 2, 3]);
 
 function createDefaultProgress() {
   return {
-    version: 1,
+    version: SCHEMA_VERSION,
     unlockedLevel: 0,
     levelRecords: {},
     totalScore: 0,
+  };
+}
+
+function sanitizeProgress(raw) {
+  if (!raw || raw.version !== SCHEMA_VERSION) {
+    return createDefaultProgress();
+  }
+
+  const levelRecords = {};
+  if (raw.levelRecords && typeof raw.levelRecords === "object") {
+    for (const [key, rec] of Object.entries(raw.levelRecords)) {
+      const id = Number(key);
+      if (!VALID_LEVEL_IDS.has(id) || !rec || typeof rec !== "object") continue;
+      levelRecords[id] = {
+        bestScore: Math.max(0, Number(rec.bestScore) || 0),
+        bestStars: Math.max(0, Math.min(3, Number(rec.bestStars) || 0)),
+      };
+    }
+  }
+
+  const unlockedLevel = Math.max(
+    0,
+    Math.min(2, Number.isInteger(raw.unlockedLevel) ? raw.unlockedLevel : 0)
+  );
+  const totalScore = Object.values(levelRecords).reduce(
+    (sum, rec) => sum + rec.bestScore,
+    0
+  );
+
+  return {
+    version: SCHEMA_VERSION,
+    unlockedLevel,
+    levelRecords,
+    totalScore,
   };
 }
 
@@ -22,13 +58,7 @@ export class ProgressStorage {
     try {
       const raw = window.localStorage.getItem(this.storageKey);
       if (!raw) return createDefaultProgress();
-      const parsed = JSON.parse(raw);
-      if (!parsed || parsed.version !== 1) return createDefaultProgress();
-      return {
-        ...createDefaultProgress(),
-        ...parsed,
-        levelRecords: parsed.levelRecords ?? {},
-      };
+      return sanitizeProgress(JSON.parse(raw));
     } catch {
       return createDefaultProgress();
     }

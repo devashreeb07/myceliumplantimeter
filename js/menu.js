@@ -68,7 +68,12 @@ export class MenuController {
     document
       .getElementById("btn-reset-progress")
       .addEventListener("click", () => {
-        this.callbacks.onResetProgress?.();
+        const confirmed = window.confirm(
+          "Reset all saved progress, high scores, and stars? Only Level 1 will remain unlocked."
+        );
+        if (confirmed) {
+          this.callbacks.onResetProgress?.();
+        }
       });
   }
 
