@@ -203,7 +203,14 @@ class Game {
   }
 
   loadLevel(index) {
-    this.levelIndex = Math.max(0, Math.min(index, getLevelCount() - 1));
+    const safeIndex = Math.max(0, Math.min(index, getLevelCount() - 1));
+    const maxUnlocked = this.progress.unlockedLevel || 0;
+    if (safeIndex > maxUnlocked) {
+      this.setToast(`Level ${safeIndex + 1} is locked. Complete Level ${safeIndex} first.`);
+      return;
+    }
+
+    this.levelIndex = safeIndex;
     this.level = getLevelByIndex(this.levelIndex);
     this.grid = new GridSystem(
       this.level.gridCols || 16,

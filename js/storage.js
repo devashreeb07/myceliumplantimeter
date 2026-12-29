@@ -52,8 +52,9 @@ export class ProgressStorage {
       bestStars: Math.max(prev.bestStars, stars),
     };
 
-    if (stars > 0 && levelId > progress.unlockedLevel) {
-      progress.unlockedLevel = levelId;
+    // Strictly sequential unlocking: complete level N to unlock level N+1
+    if (stars > 0 && levelId === progress.unlockedLevel + 1) {
+      progress.unlockedLevel = Math.min(2, levelId);
     }
 
     progress.totalScore = Object.values(progress.levelRecords).reduce(
