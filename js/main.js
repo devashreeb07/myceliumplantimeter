@@ -4,7 +4,12 @@
 
 import { Renderer } from "./renderer.js";
 import { InputHandler } from "./input.js";
-import { distance, polygonArea, isPointInPolygon } from "./geometry.js";
+import {
+  distance,
+  polygonArea,
+  isPointInPolygon,
+  validatePolygon,
+} from "./geometry.js";
 import { getLevelByIndex, getLevelCount } from "./levels.js";
 import { EnergyManager } from "./energy.js";
 import { calculateAccuracy, calculateScore } from "./scoring.js";
@@ -296,8 +301,11 @@ class Game {
 
   closeLoop() {
     if (this.closed) return;
-    if (this.nodes.length < 3) {
-      this.setToast("Place at least 3 nodes before closing the loop.");
+
+    const gridPts = this.nodes.map((n) => ({ x: n.gx, y: n.gy }));
+    const validation = validatePolygon(gridPts);
+    if (!validation.valid) {
+      this.setToast(validation.reason);
       return;
     }
 

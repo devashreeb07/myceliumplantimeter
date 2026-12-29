@@ -112,3 +112,71 @@ export function isPointInPolygon(point, polygon) {
   }
   return inside;
 }
+
+/**
+ * Checks whether a closed polygon has any intersecting non-adjacent edges.
+ */
+export function hasSelfIntersection(points) {
+  const n = points.length;
+  if (n < 4) return false;
+
+  for (let i = 0; i < n; i += 1) {
+    const a1 = points[i];
+    const a2 = points[(i + 1) % n];
+
+    for (let j = i + 1; j < n; j += 1) {
+      // Skip same edge and adjacent edges sharing a vertex
+      if (j === i || j === (i + 1) % n || (i === 0 && j === n - 1)) {
+        continue;
+      }
+      const b1 = points[j];
+      const b2 = points[(j + 1) % n];
+      if (segmentsIntersect(a1, a2, b1, b2)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Validates a closed polygon for minimum distinct nodes, non-zero area,
+ * and absence of self-intersecting edges.
+ */
+export function validatePolygon(points) {
+  if (!Array.isArray(points) || points.length < 3) {
+    return {
+      valid: false,
+      area: 0,
+      reason: "Place at least 3 nodes before closing the polygon.",
+    };
+  }
+
+  const uniqueKeys = new Set(points.map((p) => `${p.x},${p.y}`));
+  if (uniqueKeys.size < 3) {
+    return {
+      valid: false,
+      area: 0,
+      reason: "Polygon needs at least 3 distinct node positions.",
+    };
+  }
+
+  if (hasSelfIntersection(points)) {
+    return {
+      valid: false,
+      area: 0,
+      reason: "Invalid polygon: edges cannot cross or intersect each other.",
+    };
+  }
+
+  const area = polygonArea(points);
+  if (area < 0.01) {
+    return {
+      valid: false,
+      area: 0,
+      reason: "Invalid polygon: nodes are collinear (zero enclosed area).",
+    };
+  }
+
+  return { valid: true, area, reason: null };
+}
