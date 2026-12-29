@@ -17,6 +17,7 @@ import { calculateAccuracy, calculateScore } from "./scoring.js";
 import { ProgressStorage } from "./storage.js";
 import { MenuController } from "./menu.js";
 import { GridSystem } from "./grid.js";
+import { evaluateObjectives } from "./objectives.js";
 
 class Game {
   constructor() {
@@ -420,19 +421,31 @@ class Game {
       toleranceRatio: this.level.toleranceRatio,
     });
 
+    const evaluation = evaluateObjectives({
+      level: this.level,
+      collectedSpores: collectedCount,
+      totalSpores,
+      accuracy: result.accuracy,
+      violatedHazards: violatedHazards.size,
+      energyRemainingRatio: this.energy.getRatio(),
+    });
+
+    const levelPassed = evaluation.passed && result.passed;
+    const awardedStars = levelPassed ? Math.max(1, result.stars) : 0;
+
     this.lastScore = result.total;
     this.progress = this.storage.recordLevelResult(
       this.level.id,
       result.total,
-      result.stars
+      awardedStars
     );
 
     const accuracyPct = Math.round(result.accuracy * 100);
     const timeLimit = (this.levelIndex + 2) * 60; // 120s, 180s, 240s
     const remainingSecs = Math.max(0, timeLimit - this.elapsedSeconds);
-    const starText = "★".repeat(result.stars) + "☆".repeat(3 - result.stars);
+    const starText = "★".repeat(awardedStars) + "☆".repeat(3 - awardedStars);
 
-    this.ui.resultsBadge.textContent = result.passed ? "Level Complete" : "Try Again";
+    this.ui.resultsBadge.textContent = levelPassed ? "Level Complete" : "Try Again";
     this.ui.resultsTitle.textContent = this.level.name;
     this.ui.resultsStars.textContent = starText;
     this.ui.resScore.textContent = String(result.total);
@@ -443,12 +456,13 @@ class Game {
     this.ui.resRemaining.textContent = this.formatTimer(remainingSecs);
     this.ui.btnResultsNext.classList.toggle(
       "hidden",
-      !result.passed || this.levelIndex >= getLevelCount() - 1
+      !levelPassed || this.levelIndex >= getLevelCount() - 1
     );
     this.ui.resultsOverlay.classList.remove("hidden");
 
+    const passedCount = evaluation.objectives.filter((o) => o.passed).length;
     this.setToast(
-      `Loop closed! Accuracy: ${accuracyPct}% · Score: ${result.total} · Stars: ${result.stars}/3`
+      `Loop closed! Objectives: ${passedCount}/${evaluation.objectives.length} · Accuracy: ${accuracyPct}% · Score: ${result.total}`
     );
     this.updateHUD();
   }
