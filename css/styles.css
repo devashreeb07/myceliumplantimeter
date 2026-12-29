@@ -617,6 +617,43 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+.results-objectives {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  text-align: left;
+}
+
+.results-objective {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  background: rgba(8, 14, 12, 0.7);
+  border: 1px solid var(--border-subtle);
+}
+
+.results-objective.passed {
+  border-color: rgba(110, 231, 183, 0.38);
+  color: #d1fae5;
+}
+
+.results-objective.failed {
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #fecaca;
+}
+
+.obj-detail {
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .results-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;

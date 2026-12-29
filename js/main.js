@@ -67,6 +67,7 @@ class Game {
       resLength: document.getElementById("res-length"),
       resTime: document.getElementById("res-time"),
       resRemaining: document.getElementById("res-remaining"),
+      resObjectives: document.getElementById("results-objectives"),
       btnResultsNext: document.getElementById("btn-results-next"),
       btnResultsRetry: document.getElementById("btn-results-retry"),
       btnResultsMenu: document.getElementById("btn-results-menu"),
@@ -418,9 +419,11 @@ class Game {
 
     const collectedCount = this.getEnclosedSporesCount();
     const totalSpores = this.level.nutrients.length;
+    const measuredArea = this.getCurrentArea();
+    const targetArea = this.getTargetArea();
     const result = calculateScore({
-      measuredArea: this.getCurrentArea(),
-      targetArea: this.getTargetArea(),
+      measuredArea,
+      targetArea,
       energyRemainingRatio: this.energy.getRatio(),
       collectedSpores: collectedCount,
       totalSpores,
@@ -432,12 +435,14 @@ class Game {
       level: this.level,
       collectedSpores: collectedCount,
       totalSpores,
+      measuredArea,
+      targetArea,
       accuracy: result.accuracy,
       violatedHazards: violatedHazards.size,
       energyRemainingRatio: this.energy.getRatio(),
     });
 
-    const levelPassed = evaluation.passed && result.passed;
+    const levelPassed = evaluation.passed;
     const awardedStars = levelPassed ? Math.max(1, result.stars) : 0;
 
     this.lastScore = result.total;
@@ -468,6 +473,13 @@ class Game {
     this.ui.resLength.textContent = `${totalLength.toFixed(1)} u`;
     this.ui.resTime.textContent = this.formatTimer(this.elapsedSeconds);
     this.ui.resRemaining.textContent = `${Math.round(this.energy.current)}/${this.level.energyBudget} (${energyPct}%)`;
+    this.ui.resObjectives.innerHTML = "";
+    evaluation.objectives.forEach((obj) => {
+      const li = document.createElement("li");
+      li.className = `results-objective ${obj.passed ? "passed" : "failed"}`;
+      li.innerHTML = `<span>${obj.passed ? "✓" : "✗"} ${obj.label}</span><span class="obj-detail">${obj.detail}</span>`;
+      this.ui.resObjectives.appendChild(li);
+    });
     this.ui.btnResultsNext.classList.toggle(
       "hidden",
       !levelPassed || this.levelIndex >= getLevelCount() - 1
