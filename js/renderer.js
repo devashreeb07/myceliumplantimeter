@@ -38,8 +38,20 @@ export class Renderer {
     }
 
     if (state.level && state.grid) {
-      this._drawObstacles(ctx, state.level.obstacles, state.grid);
-      this._drawNutrients(ctx, state.level.nutrients, state.grid, time);
+      this._drawObstacles(
+        ctx,
+        state.level.obstacles,
+        state.grid,
+        state.violatedHazards || new Set(),
+        time
+      );
+      this._drawNutrients(
+        ctx,
+        state.level.nutrients,
+        state.grid,
+        state.collectedSpores || new Set(),
+        time
+      );
     }
 
     const snapped =
@@ -108,40 +120,49 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawNutrients(ctx, nutrients, grid, time) {
+  _drawNutrients(ctx, nutrients, grid, collectedSet, time) {
     ctx.save();
     nutrients.forEach((n, idx) => {
       const pos = grid.normalizedToScreen(n.x, n.y);
       const x = pos.x;
       const y = pos.y;
+      const collected = collectedSet.has(idx);
       const pulse = 0.72 + 0.28 * Math.sin(time * 2.2 + idx * 1.3);
 
-      // Pulsing golden aura
+      // Pulsing aura (emerald-gold when collected, warm gold when remaining)
       const glow = ctx.createRadialGradient(
         x,
         y,
         2,
         x,
         y,
-        n.radius * (2.6 + pulse * 0.9)
+        n.radius * (collected ? 3.2 : 2.6 + pulse * 0.9)
       );
-      glow.addColorStop(0, "rgba(251, 191, 36, 0.58)");
-      glow.addColorStop(0.5, "rgba(245, 158, 11, 0.18)");
-      glow.addColorStop(1, "rgba(251, 191, 36, 0)");
+      if (collected) {
+        glow.addColorStop(0, "rgba(110, 231, 183, 0.72)");
+        glow.addColorStop(0.5, "rgba(251, 191, 36, 0.28)");
+        glow.addColorStop(1, "rgba(110, 231, 183, 0)");
+      } else {
+        glow.addColorStop(0, "rgba(251, 191, 36, 0.58)");
+        glow.addColorStop(0.5, "rgba(245, 158, 11, 0.18)");
+        glow.addColorStop(1, "rgba(251, 191, 36, 0)");
+      }
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(x, y, n.radius * (2.6 + pulse * 0.9), 0, Math.PI * 2);
+      ctx.arc(x, y, n.radius * (collected ? 3.2 : 2.6 + pulse * 0.9), 0, Math.PI * 2);
       ctx.fill();
 
       // Outer spore ring
-      ctx.strokeStyle = `rgba(254, 240, 138, ${0.35 + pulse * 0.3})`;
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = collected
+        ? "rgba(110, 231, 183, 0.9)"
+        : `rgba(254, 240, 138, ${0.35 + pulse * 0.3})`;
+      ctx.lineWidth = collected ? 2 : 1.2;
       ctx.beginPath();
-      ctx.arc(x, y, n.radius * (1.05 + pulse * 0.35), 0, Math.PI * 2);
+      ctx.arc(x, y, n.radius * (collected ? 1.35 : 1.05 + pulse * 0.35), 0, Math.PI * 2);
       ctx.stroke();
 
-      // Core golden spore
-      ctx.fillStyle = "#fde047";
+      // Core spore
+      ctx.fillStyle = collected ? "#a7f3d0" : "#fde047";
       ctx.beginPath();
       ctx.arc(x, y, n.radius * 0.62, 0, Math.PI * 2);
       ctx.fill();
@@ -149,13 +170,25 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawObstacles(ctx, obstacles, grid) {
+  _drawObstacles(ctx, obstacles, grid, violatedSet, time) {
     ctx.save();
-    for (const obs of obstacles) {
+    obstacles.forEach((obs, idx) => {
       const pos = grid.normalizedToScreen(obs.x, obs.y);
       const x = pos.x;
       const y = pos.y;
       const r = obs.radius;
+      const violated = violatedSet.has(idx);
+      const pulse = 0.5 + 0.5 * Math.sin(time * 6);
+
+      if (violated) {
+        const warnGlow = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * 1.9);
+        warnGlow.addColorStop(0, `rgba(248, 113, 113, ${0.42 + pulse * 0.25})`);
+        warnGlow.addColorStop(1, "rgba(248, 113, 113, 0)");
+        ctx.fillStyle = warnGlow;
+        ctx.beginPath();
+        ctx.arc(x, y, r * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Ground contact shadow
       ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
@@ -183,8 +216,10 @@ export class Renderer {
       ctx.fillStyle = grad;
       ctx.fill();
 
-      ctx.strokeStyle = "rgba(248, 113, 113, 0.42)";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = violated
+        ? "rgba(248, 113, 113, 0.95)"
+        : "rgba(248, 113, 113, 0.42)";
+      ctx.lineWidth = violated ? 2.8 : 1.5;
       ctx.stroke();
 
       // Subtle mossy ridge highlight
@@ -193,7 +228,7 @@ export class Renderer {
       ctx.beginPath();
       ctx.arc(x - r * 0.18, y - r * 0.18, r * 0.45, Math.PI * 1.1, Math.PI * 1.75);
       ctx.stroke();
-    }
+    });
     ctx.restore();
   }
 

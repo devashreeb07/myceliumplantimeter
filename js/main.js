@@ -9,6 +9,7 @@ import {
   polygonArea,
   isPointInPolygon,
   validatePolygon,
+  doesPolygonTouchCircle,
 } from "./geometry.js";
 import { getLevelByIndex, getLevelCount } from "./levels.js";
 import { EnergyManager } from "./energy.js";
@@ -207,15 +208,37 @@ class Game {
     return Math.round(validation.area * 10) / 10;
   }
 
-  getEnclosedSporesCount() {
-    if (this.nodes.length < 3) return 0;
-    const gridPoly = this.nodes.map((n) => ({ x: n.gx, y: n.gy }));
-    let count = 0;
-    for (const n of this.level.nutrients) {
+  getCollectedSporeSet() {
+    const collected = new Set();
+    if (this.nodes.length < 3) return collected;
+    const gridPts = this.nodes.map((n) => ({ x: n.gx, y: n.gy }));
+    if (!validatePolygon(gridPts).valid) return collected;
+
+    this.level.nutrients.forEach((n, idx) => {
       const g = this.grid.normalizedToGrid(n.x, n.y);
-      if (isPointInPolygon({ x: g.gx, y: g.gy }, gridPoly)) count += 1;
-    }
-    return count;
+      if (isPointInPolygon({ x: g.gx, y: g.gy }, gridPts)) {
+        collected.add(idx);
+      }
+    });
+    return collected;
+  }
+
+  getViolatedHazardSet() {
+    const violated = new Set();
+    if (this.nodes.length < 3) return violated;
+    const screenPoly = this.nodes.map((n) => ({ x: n.x, y: n.y }));
+
+    this.level.obstacles.forEach((obs, idx) => {
+      const center = this.grid.normalizedToScreen(obs.x, obs.y);
+      if (doesPolygonTouchCircle(screenPoly, center, obs.radius)) {
+        violated.add(idx);
+      }
+    });
+    return violated;
+  }
+
+  getEnclosedSporesCount() {
+    return this.getCollectedSporeSet().size;
   }
 
   togglePause() {
@@ -309,6 +332,14 @@ class Game {
     const validation = validatePolygon(gridPts);
     if (!validation.valid) {
       this.setToast(validation.reason);
+      return;
+    }
+
+    const violatedHazards = this.getViolatedHazardSet();
+    if (violatedHazards.size > 0) {
+      this.setToast(
+        `Invalid capture: polygon touches or encloses ${violatedHazards.size} rocky hazard(s).`
+      );
       return;
     }
 
@@ -420,6 +451,8 @@ class Game {
         closed: this.closed,
         measuredArea: this.getCurrentArea(),
         targetArea: this.getTargetArea(),
+        collectedSpores: this.getCollectedSporeSet(),
+        violatedHazards: this.getViolatedHazardSet(),
         pointer: this.input.pointer,
         settings: this.settings,
       },

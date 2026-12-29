@@ -180,3 +180,35 @@ export function validatePolygon(points) {
 
   return { valid: true, area, reason: null };
 }
+
+/**
+ * Shortest distance from point p to line segment ab.
+ */
+export function pointToSegmentDistance(p, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-9) return distance(p, a);
+  let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  return distance(p, { x: a.x + t * dx, y: a.y + t * dy });
+}
+
+/**
+ * Returns true if a circle (center + radius) is inside the polygon or
+ * intersects any of its edges.
+ */
+export function doesPolygonTouchCircle(polygon, center, radius = 0) {
+  if (!Array.isArray(polygon) || polygon.length < 3) return false;
+  if (isPointInPolygon(center, polygon)) return true;
+
+  const n = polygon.length;
+  for (let i = 0; i < n; i += 1) {
+    const a = polygon[i];
+    const b = polygon[(i + 1) % n];
+    if (pointToSegmentDistance(center, a, b) <= radius) {
+      return true;
+    }
+  }
+  return false;
+}
