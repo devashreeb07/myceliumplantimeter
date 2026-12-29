@@ -20,6 +20,10 @@
           <span id="hud-level" class="stat-value">1 / 3</span>
         </div>
         <div class="stat">
+          <span class="stat-label">Timer</span>
+          <span id="hud-timer" class="stat-value">00:00</span>
+        </div>
+        <div class="stat">
           <span class="stat-label">Energy</span>
           <div class="energy-bar-wrap">
             <div id="hud-energy-bar" class="energy-bar"></div>
@@ -27,8 +31,24 @@
           <span id="hud-energy" class="stat-value">100</span>
         </div>
         <div class="stat">
-          <span class="stat-label">Area</span>
-          <span id="hud-area" class="stat-value">0 / 0</span>
+          <span class="stat-label">Target</span>
+          <span id="hud-target-area" class="stat-value">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Measured</span>
+          <span id="hud-measured-area" class="stat-value">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Accuracy</span>
+          <span id="hud-accuracy" class="stat-value">0%</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Nodes</span>
+          <span id="hud-nodes" class="stat-value">0 / 12</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Spores</span>
+          <span id="hud-objective" class="stat-value">0 / 3</span>
         </div>
         <div class="stat">
           <span class="stat-label">Score</span>
@@ -37,10 +57,11 @@
       </div>
 
       <div class="hud-actions">
-        <button id="btn-menu" type="button" title="Return to main menu (Esc)">Menu</button>
         <button id="btn-undo" type="button" title="Undo last node (Z)">Undo</button>
-        <button id="btn-close" type="button" title="Close loop (Enter)">Close Loop</button>
-        <button id="btn-reset" type="button" title="Reset level (R)">Reset</button>
+        <button id="btn-clear" type="button" title="Clear all nodes (R)">Clear</button>
+        <button id="btn-close" class="btn-measure" type="button" title="Measure closed polygon (Enter)">Measure</button>
+        <button id="btn-pause" type="button" title="Pause game (P)">Pause</button>
+        <button id="btn-menu" type="button" title="Return to main menu (Esc)">Menu</button>
       </div>
     </header>
 
@@ -49,6 +70,19 @@
 
       <div id="status-toast" class="toast hidden" role="status" aria-live="polite">
         Click on the canvas to place mycelium nodes and trace a closed loop.
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-overlay" class="pause-overlay hidden" role="dialog" aria-label="Game Paused">
+        <div class="pause-card">
+          <h2>Paused</h2>
+          <p>Timer and input are paused.</p>
+          <div class="pause-actions">
+            <button id="btn-resume" class="btn-primary" type="button">Resume</button>
+            <button id="btn-pause-clear" type="button">Clear Level</button>
+            <button id="btn-pause-menu" type="button">Main Menu</button>
+          </div>
+        </div>
       </div>
 
       <!-- Screen Overlays -->
@@ -210,8 +244,9 @@
       <div class="key-hints" aria-label="Keyboard controls">
         <span class="key-hint"><kbd>Click</kbd> Node</span>
         <span class="key-hint"><kbd>Z</kbd> Undo</span>
-        <span class="key-hint"><kbd>Enter</kbd> Close</span>
-        <span class="key-hint"><kbd>R</kbd> Reset</span>
+        <span class="key-hint"><kbd>Enter</kbd> Measure</span>
+        <span class="key-hint"><kbd>R</kbd> Clear</span>
+        <span class="key-hint"><kbd>P</kbd> Pause</span>
         <span class="key-hint"><kbd>Esc</kbd> Menu</span>
       </div>
     </footer>

@@ -4,10 +4,10 @@
 
 import { Renderer } from "./renderer.js";
 import { InputHandler } from "./input.js";
-import { distance, polygonArea } from "./geometry.js";
+import { distance, polygonArea, isPointInPolygon } from "./geometry.js";
 import { getLevelByIndex, getLevelCount } from "./levels.js";
 import { EnergyManager } from "./energy.js";
-import { calculateScore } from "./scoring.js";
+import { calculateAccuracy, calculateScore } from "./scoring.js";
 import { ProgressStorage } from "./storage.js";
 import { MenuController } from "./menu.js";
 
@@ -25,22 +25,37 @@ class Game {
     this.nodes = [];
     this.edgeCosts = [];
     this.closed = false;
+    this.paused = false;
     this.lastScore = 0;
+    this.elapsedSeconds = 0;
+    this.lastFrameTime = null;
+    this.lastTimerText = "00:00";
+    this.maxNodes = 12;
     this.rafId = null;
     this.settings = { showGrid: true, showSpores: true };
 
     this.ui = {
       level: document.getElementById("hud-level"),
       levelName: document.getElementById("level-name"),
+      timer: document.getElementById("hud-timer"),
       energy: document.getElementById("hud-energy"),
       energyBar: document.getElementById("hud-energy-bar"),
-      area: document.getElementById("hud-area"),
+      targetArea: document.getElementById("hud-target-area"),
+      measuredArea: document.getElementById("hud-measured-area"),
+      accuracy: document.getElementById("hud-accuracy"),
+      nodes: document.getElementById("hud-nodes"),
+      objective: document.getElementById("hud-objective"),
       score: document.getElementById("hud-score"),
       toast: document.getElementById("status-toast"),
+      pauseOverlay: document.getElementById("pause-overlay"),
       btnMenu: document.getElementById("btn-menu"),
       btnUndo: document.getElementById("btn-undo"),
+      btnClear: document.getElementById("btn-clear"),
       btnClose: document.getElementById("btn-close"),
-      btnReset: document.getElementById("btn-reset"),
+      btnPause: document.getElementById("btn-pause"),
+      btnResume: document.getElementById("btn-resume"),
+      btnPauseClear: document.getElementById("btn-pause-clear"),
+      btnPauseMenu: document.getElementById("btn-pause-menu"),
     };
 
     this.menu = new MenuController({
@@ -63,16 +78,16 @@ class Game {
 
     this.input = new InputHandler(this.canvas, {
       onPlaceNode: (point) => {
-        if (!this.menu.isOpen()) this.handlePlaceNode(point);
+        if (!this.menu.isOpen() && !this.paused) this.handlePlaceNode(point);
       },
       onUndo: () => {
-        if (!this.menu.isOpen()) this.undoNode();
+        if (!this.menu.isOpen() && !this.paused) this.undoNode();
       },
       onCloseLoop: () => {
-        if (!this.menu.isOpen()) this.closeLoop();
+        if (!this.menu.isOpen() && !this.paused) this.closeLoop();
       },
       onReset: () => {
-        if (!this.menu.isOpen()) this.resetLevel();
+        if (!this.menu.isOpen() && !this.paused) this.resetLevel();
       },
     });
 
@@ -86,16 +101,35 @@ class Game {
     window.addEventListener("resize", this._onResize);
 
     this.ui.btnMenu.addEventListener("click", () => {
+      this.setPaused(false);
       this.menu.open("main", this.progress);
     });
     this.ui.btnUndo.addEventListener("click", () => this.undoNode());
+    this.ui.btnClear.addEventListener("click", () => this.resetLevel());
     this.ui.btnClose.addEventListener("click", () => this.closeLoop());
-    this.ui.btnReset.addEventListener("click", () => this.resetLevel());
+    this.ui.btnPause.addEventListener("click", () => this.togglePause());
+    this.ui.btnResume.addEventListener("click", () => this.setPaused(false));
+    this.ui.btnPauseClear.addEventListener("click", () => {
+      this.setPaused(false);
+      this.resetLevel();
+    });
+    this.ui.btnPauseMenu.addEventListener("click", () => {
+      this.setPaused(false);
+      this.menu.open("main", this.progress);
+    });
 
     window.addEventListener("keydown", (event) => {
+      const key = event.key.toLowerCase();
       if (event.key === "Escape") {
-        if (this.menu.isOpen()) this.menu.showScreen("main");
-        else this.menu.open("main", this.progress);
+        if (this.paused) {
+          this.setPaused(false);
+        } else if (this.menu.isOpen()) {
+          this.menu.showScreen("main");
+        } else {
+          this.menu.open("main", this.progress);
+        }
+      } else if (key === "p" && !this.menu.isOpen()) {
+        this.togglePause();
       }
     });
 
@@ -128,14 +162,50 @@ class Game {
     return Math.round(polygonArea(this.nodes));
   }
 
+  getEnclosedSporesCount() {
+    if (this.nodes.length < 3) return 0;
+    let count = 0;
+    for (const n of this.level.nutrients) {
+      const pt = {
+        x: n.x * this.renderer.width,
+        y: n.y * this.renderer.height,
+      };
+      if (isPointInPolygon(pt, this.nodes)) count += 1;
+    }
+    return count;
+  }
+
+  togglePause() {
+    if (this.menu.isOpen()) return;
+    this.setPaused(!this.paused);
+  }
+
+  setPaused(nextPaused) {
+    this.paused = nextPaused;
+    this.ui.pauseOverlay.classList.toggle("hidden", !this.paused);
+    this.ui.btnPause.textContent = this.paused ? "Resume" : "Pause";
+  }
+
+  formatTimer(seconds) {
+    const total = Math.max(0, Math.floor(seconds));
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+
   handlePlaceNode(point) {
     if (this.closed) {
-      this.setToast("Loop closed. Press Reset to trace a new loop.");
+      this.setToast("Loop closed. Press Clear to trace a new loop.");
       return;
     }
 
     if (this.nodes.length >= 3 && distance(point, this.nodes[0]) <= 18) {
       this.closeLoop();
+      return;
+    }
+
+    if (this.nodes.length >= this.maxNodes) {
+      this.setToast(`Node limit reached (${this.maxNodes}). Close the loop or Undo.`);
       return;
     }
 
@@ -217,9 +287,14 @@ class Game {
     this.nodes = [];
     this.edgeCosts = [];
     this.closed = false;
+    this.paused = false;
     this.lastScore = 0;
+    this.elapsedSeconds = 0;
+    this.lastTimerText = "00:00";
+    this.ui.pauseOverlay.classList.add("hidden");
+    this.ui.btnPause.textContent = "Pause";
     this.energy.reset(this.level.energyBudget);
-    this.setToast("Level reset. Place mycelium nodes to begin.");
+    this.setToast("Board cleared. Place mycelium nodes to begin.");
     this.updateHUD();
   }
 
@@ -230,14 +305,27 @@ class Game {
   updateHUD() {
     const ratio = this.energy.getRatio();
     const pct = Math.round(ratio * 100);
+    const targetArea = this.getTargetArea();
+    const measuredArea = this.getCurrentArea();
+    const accuracyPct =
+      this.nodes.length >= 3
+        ? Math.round(calculateAccuracy(measuredArea, targetArea) * 100)
+        : 0;
+    const enclosed = this.getEnclosedSporesCount();
+    const totalSpores = this.level.nutrients.length;
 
     this.ui.level.textContent = `${this.levelIndex + 1} / ${getLevelCount()}`;
     this.ui.levelName.textContent = this.level.name;
+    this.ui.timer.textContent = this.formatTimer(this.elapsedSeconds);
     this.ui.energy.textContent = String(Math.round(this.energy.current));
     this.ui.energyBar.style.width = `${pct}%`;
     this.ui.energyBar.classList.toggle("low", ratio <= 0.4 && ratio > 0.2);
     this.ui.energyBar.classList.toggle("critical", ratio <= 0.2);
-    this.ui.area.textContent = `${this.getCurrentArea()} / ${this.getTargetArea()}`;
+    this.ui.targetArea.textContent = String(targetArea);
+    this.ui.measuredArea.textContent = String(measuredArea);
+    this.ui.accuracy.textContent = `${accuracyPct}%`;
+    this.ui.nodes.textContent = `${this.nodes.length} / ${this.maxNodes}`;
+    this.ui.objective.textContent = `${enclosed} / ${totalSpores}`;
     this.ui.score.textContent = String(this.lastScore);
 
     this.ui.btnUndo.disabled = this.nodes.length === 0;
@@ -245,6 +333,19 @@ class Game {
   }
 
   _loop(timestamp = 0) {
+    if (this.lastFrameTime !== null) {
+      const dt = Math.min(0.1, (timestamp - this.lastFrameTime) * 0.001);
+      if (!this.menu.isOpen() && !this.paused && !this.closed) {
+        this.elapsedSeconds += dt;
+        const nextText = this.formatTimer(this.elapsedSeconds);
+        if (nextText !== this.lastTimerText) {
+          this.lastTimerText = nextText;
+          this.ui.timer.textContent = nextText;
+        }
+      }
+    }
+    this.lastFrameTime = timestamp;
+
     const time = timestamp * 0.001;
     this.renderer.render(
       {
