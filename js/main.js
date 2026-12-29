@@ -6,7 +6,7 @@ import { Renderer } from "./renderer.js";
 import { InputHandler } from "./input.js";
 import {
   distance,
-  polygonArea,
+  polylineLength,
   isPointInPolygon,
   validatePolygon,
   doesPolygonTouchCircle,
@@ -294,7 +294,7 @@ class Game {
         { x: prev.gx, y: prev.gy },
         { x: snapped.gx, y: snapped.gy }
       );
-      cost = gridDist * this.level.energyCostPerUnit * 55;
+      cost = gridDist * this.level.energyCostPerUnit;
       if (!this.energy.spend(cost)) {
         this.setToast("Not enough energy for that hypha segment.");
         return;
@@ -347,14 +347,29 @@ class Game {
     const last = this.nodes[this.nodes.length - 1];
     const closingCost =
       distance({ x: last.gx, y: last.gy }, { x: first.gx, y: first.gy }) *
-      this.level.energyCostPerUnit *
-      55;
+      this.level.energyCostPerUnit;
 
-    if (!this.energy.spend(closingCost)) {
-      this.setToast("Not enough energy to close the loop.");
+    // Calculate true total path length cost
+    const totalLength = polylineLength(gridPts, true);
+    const totalCost = totalLength * this.level.energyCostPerUnit;
+    const sporeRecovery =
+      this.getEnclosedSporesCount() * (this.level.energyRecoveryPerSpore || 0);
+    const projectedRemaining =
+      this.level.energyBudget - totalCost + sporeRecovery;
+    const minRequired =
+      this.level.energyBudget * (this.level.minRemainingEnergyRatio ?? 0.05);
+
+    if (projectedRemaining < minRequired) {
+      this.setToast(
+        `Not enough energy remaining! Need at least 5% (${Math.ceil(minRequired)} u) left to complete.`
+      );
       return;
     }
 
+    // Apply exact energy from actual closed polygon path + spore recovery
+    this.energy.reset(this.level.energyBudget);
+    this.energy.spend(totalCost);
+    this.energy.refund(sporeRecovery);
     this.edgeCosts.push(closingCost);
     this.closed = true;
 
@@ -413,7 +428,7 @@ class Game {
     this.ui.level.textContent = `${this.levelIndex + 1} / ${getLevelCount()}`;
     this.ui.levelName.textContent = this.level.name;
     this.ui.timer.textContent = this.formatTimer(this.elapsedSeconds);
-    this.ui.energy.textContent = String(Math.round(this.energy.current));
+    this.ui.energy.textContent = `${Math.round(this.energy.current)}/${this.level.energyBudget} (${pct}%)`;
     this.ui.energyBar.style.width = `${pct}%`;
     this.ui.energyBar.classList.toggle("low", ratio <= 0.4 && ratio > 0.2);
     this.ui.energyBar.classList.toggle("critical", ratio <= 0.2);
