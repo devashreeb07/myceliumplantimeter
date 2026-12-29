@@ -200,8 +200,11 @@ class Game {
   }
 
   getCurrentArea() {
+    if (this.nodes.length < 3) return 0;
     const gridPts = this.nodes.map((n) => ({ x: n.gx, y: n.gy }));
-    return Math.round(polygonArea(gridPts) * 10) / 10;
+    const validation = validatePolygon(gridPts);
+    if (!validation.valid) return 0;
+    return Math.round(validation.area * 10) / 10;
   }
 
   getEnclosedSporesCount() {
@@ -383,8 +386,8 @@ class Game {
     this.ui.energyBar.style.width = `${pct}%`;
     this.ui.energyBar.classList.toggle("low", ratio <= 0.4 && ratio > 0.2);
     this.ui.energyBar.classList.toggle("critical", ratio <= 0.2);
-    this.ui.targetArea.textContent = String(targetArea);
-    this.ui.measuredArea.textContent = String(measuredArea);
+    this.ui.targetArea.textContent = `${targetArea} u²`;
+    this.ui.measuredArea.textContent = `${measuredArea.toFixed(1)} u²`;
     this.ui.accuracy.textContent = `${accuracyPct}%`;
     this.ui.nodes.textContent = `${this.nodes.length} / ${this.maxNodes}`;
     this.ui.objective.textContent = `${enclosed} / ${totalSpores}`;
@@ -415,6 +418,8 @@ class Game {
         grid: this.grid,
         nodes: this.nodes,
         closed: this.closed,
+        measuredArea: this.getCurrentArea(),
+        targetArea: this.getTargetArea(),
         pointer: this.input.pointer,
         settings: this.settings,
       },

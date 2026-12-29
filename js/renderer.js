@@ -3,6 +3,7 @@
  */
 
 import { Environment } from "./environment.js";
+import { polygonCentroid } from "./geometry.js";
 
 export class Renderer {
   constructor(canvas) {
@@ -48,6 +49,9 @@ export class Renderer {
 
     if (state.nodes.length > 0) {
       this._drawPolygon(ctx, state.nodes, state.closed, time);
+      if (state.closed && typeof state.measuredArea === "number" && state.measuredArea > 0) {
+        this._drawAreaBadge(ctx, state.nodes, state.measuredArea, state.targetArea);
+      }
       if (!state.closed && snapped) {
         const isSnappingToStart =
           state.nodes.length >= 3 &&
@@ -248,6 +252,40 @@ export class Renderer {
       ctx.fill();
     }
 
+    ctx.restore();
+  }
+
+  _drawAreaBadge(ctx, nodes, measuredArea, targetArea) {
+    const center = polygonCentroid(nodes);
+    const label = `${measuredArea.toFixed(1)} u²`;
+    const subLabel =
+      typeof targetArea === "number" ? `target ${targetArea} u²` : "";
+
+    ctx.save();
+    ctx.font = 'bold 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    const w = Math.max(96, ctx.measureText(label).width + 24);
+    const h = subLabel ? 42 : 28;
+    const rx = center.x - w * 0.5;
+    const ry = center.y - h * 0.5;
+
+    ctx.fillStyle = "rgba(10, 18, 15, 0.88)";
+    ctx.strokeStyle = "rgba(110, 231, 183, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, w, h, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#ecfdf5";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, center.x, subLabel ? center.y - 7 : center.y);
+
+    if (subLabel) {
+      ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.fillStyle = "rgba(142, 168, 156, 0.9)";
+      ctx.fillText(subLabel, center.x, center.y + 10);
+    }
     ctx.restore();
   }
 
