@@ -32,23 +32,24 @@ export class Renderer {
     ctx.clearRect(0, 0, width, height);
 
     this.environment.drawBackdrop(ctx, time);
-    if (state.settings?.showGrid !== false) {
-      this._drawBotanicalGrid(ctx, width, height);
+    if (state.settings?.showGrid !== false && state.grid) {
+      state.grid.draw(ctx);
     }
 
-    if (state.level) {
-      this._drawObstacles(ctx, state.level.obstacles, width, height);
-      this._drawNutrients(ctx, state.level.nutrients, width, height, time);
+    if (state.level && state.grid) {
+      this._drawObstacles(ctx, state.level.obstacles, state.grid);
+      this._drawNutrients(ctx, state.level.nutrients, state.grid, time);
     }
+
+    const snapped =
+      state.pointer.inside && !state.closed && state.grid
+        ? state.grid.snapToGrid(state.pointer.x, state.pointer.y)
+        : null;
 
     if (state.nodes.length > 0) {
       this._drawPolygon(ctx, state.nodes, state.closed, time);
-      if (!state.closed && state.pointer.inside) {
-        this._drawPreviewEdge(
-          ctx,
-          state.nodes[state.nodes.length - 1],
-          state.pointer
-        );
+      if (!state.closed && snapped) {
+        this._drawPreviewEdge(ctx, state.nodes[state.nodes.length - 1], snapped);
       }
       this._drawNodes(ctx, state.nodes, state.closed, time);
     }
@@ -57,8 +58,8 @@ export class Renderer {
       this.environment.drawSpores(ctx, time);
     }
 
-    if (state.pointer.inside && !state.closed) {
-      this._drawCursor(ctx, state.pointer, time);
+    if (snapped) {
+      this._drawCursor(ctx, snapped, time);
     }
 
     this._drawVignette(ctx, width, height);
@@ -94,11 +95,12 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawNutrients(ctx, nutrients, width, height, time) {
+  _drawNutrients(ctx, nutrients, grid, time) {
     ctx.save();
     nutrients.forEach((n, idx) => {
-      const x = n.x * width;
-      const y = n.y * height;
+      const pos = grid.normalizedToScreen(n.x, n.y);
+      const x = pos.x;
+      const y = pos.y;
       const pulse = 0.72 + 0.28 * Math.sin(time * 2.2 + idx * 1.3);
 
       // Pulsing golden aura
@@ -134,11 +136,12 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawObstacles(ctx, obstacles, width, height) {
+  _drawObstacles(ctx, obstacles, grid) {
     ctx.save();
     for (const obs of obstacles) {
-      const x = obs.x * width;
-      const y = obs.y * height;
+      const pos = grid.normalizedToScreen(obs.x, obs.y);
+      const x = pos.x;
+      const y = pos.y;
       const r = obs.radius;
 
       // Ground contact shadow
@@ -275,11 +278,20 @@ export class Renderer {
     ctx.fill();
 
     const r = 9 + Math.sin(time * 3) * 1.2;
-    ctx.strokeStyle = "rgba(167, 243, 208, 0.62)";
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = "rgba(167, 243, 208, 0.72)";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.arc(pointer.x, pointer.y, r, 0, Math.PI * 2);
     ctx.stroke();
+
+    // Small coordinate readout next to snapped cursor
+    if (typeof pointer.gx === "number" && typeof pointer.gy === "number") {
+      ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.fillStyle = "rgba(236, 253, 245, 0.85)";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(`(${pointer.gx}, ${pointer.gy})`, pointer.x + 12, pointer.y - 8);
+    }
     ctx.restore();
   }
 

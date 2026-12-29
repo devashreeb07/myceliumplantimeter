@@ -10,11 +10,13 @@ import { EnergyManager } from "./energy.js";
 import { calculateAccuracy, calculateScore } from "./scoring.js";
 import { ProgressStorage } from "./storage.js";
 import { MenuController } from "./menu.js";
+import { GridSystem } from "./grid.js";
 
 class Game {
   constructor() {
     this.canvas = document.getElementById("game-canvas");
     this.renderer = new Renderer(this.canvas);
+    this.grid = new GridSystem(16, 10, 36);
     this.storage = new ProgressStorage();
     this.progress = this.storage.load();
 
@@ -97,6 +99,7 @@ class Game {
 
   init() {
     this.renderer.resize();
+    this.grid.resize(this.renderer.width, this.renderer.height);
     this.input.attach();
     window.addEventListener("resize", this._onResize);
 
@@ -149,28 +152,32 @@ class Game {
 
   _onResize() {
     this.renderer.resize();
+    this.grid.resize(this.renderer.width, this.renderer.height);
+    // Re-project nodes from logical grid coords to updated screen coords
+    this.nodes.forEach((node) => {
+      const pos = this.grid.gridToScreen(node.gx, node.gy);
+      node.x = pos.x;
+      node.y = pos.y;
+    });
     this.updateHUD();
   }
 
   getTargetArea() {
-    return Math.round(
-      this.renderer.width * this.renderer.height * this.level.targetAreaRatio
-    );
+    return Math.round(this.grid.getTotalArea() * this.level.targetAreaRatio);
   }
 
   getCurrentArea() {
-    return Math.round(polygonArea(this.nodes));
+    const gridPts = this.nodes.map((n) => ({ x: n.gx, y: n.gy }));
+    return Math.round(polygonArea(gridPts) * 10) / 10;
   }
 
   getEnclosedSporesCount() {
     if (this.nodes.length < 3) return 0;
+    const gridPoly = this.nodes.map((n) => ({ x: n.gx, y: n.gy }));
     let count = 0;
     for (const n of this.level.nutrients) {
-      const pt = {
-        x: n.x * this.renderer.width,
-        y: n.y * this.renderer.height,
-      };
-      if (isPointInPolygon(pt, this.nodes)) count += 1;
+      const g = this.grid.normalizedToGrid(n.x, n.y);
+      if (isPointInPolygon({ x: g.gx, y: g.gy }, gridPoly)) count += 1;
     }
     return count;
   }
@@ -199,9 +206,21 @@ class Game {
       return;
     }
 
-    if (this.nodes.length >= 3 && distance(point, this.nodes[0]) <= 18) {
+    const snapped = this.grid.snapToGrid(point.x, point.y);
+
+    if (
+      this.nodes.length >= 3 &&
+      snapped.gx === this.nodes[0].gx &&
+      snapped.gy === this.nodes[0].gy
+    ) {
       this.closeLoop();
       return;
+    }
+
+    // Prevent duplicate consecutive node at exact same grid coordinate
+    if (this.nodes.length > 0) {
+      const last = this.nodes[this.nodes.length - 1];
+      if (last.gx === snapped.gx && last.gy === snapped.gy) return;
     }
 
     if (this.nodes.length >= this.maxNodes) {
@@ -212,14 +231,18 @@ class Game {
     let cost = 0;
     if (this.nodes.length > 0) {
       const prev = this.nodes[this.nodes.length - 1];
-      cost = distance(prev, point) * this.level.energyCostPerUnit;
+      const gridDist = distance(
+        { x: prev.gx, y: prev.gy },
+        { x: snapped.gx, y: snapped.gy }
+      );
+      cost = gridDist * this.level.energyCostPerUnit * 55;
       if (!this.energy.spend(cost)) {
         this.setToast("Not enough energy for that hypha segment.");
         return;
       }
     }
 
-    this.nodes.push({ x: point.x, y: point.y });
+    this.nodes.push({ gx: snapped.gx, gy: snapped.gy, x: snapped.x, y: snapped.y });
     this.edgeCosts.push(cost);
     this.updateHUD();
   }
@@ -250,9 +273,12 @@ class Game {
       return;
     }
 
+    const first = this.nodes[0];
+    const last = this.nodes[this.nodes.length - 1];
     const closingCost =
-      distance(this.nodes[this.nodes.length - 1], this.nodes[0]) *
-      this.level.energyCostPerUnit;
+      distance({ x: last.gx, y: last.gy }, { x: first.gx, y: first.gy }) *
+      this.level.energyCostPerUnit *
+      55;
 
     if (!this.energy.spend(closingCost)) {
       this.setToast("Not enough energy to close the loop.");
@@ -350,6 +376,7 @@ class Game {
     this.renderer.render(
       {
         level: this.level,
+        grid: this.grid,
         nodes: this.nodes,
         closed: this.closed,
         pointer: this.input.pointer,
