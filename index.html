@@ -97,18 +97,71 @@
         </section>
 
         <!-- How to Play -->
-        <section id="screen-howto" class="screen-card hidden" aria-label="How to Play">
+        <section id="screen-howto" class="screen-card screen-wide hidden" aria-label="How to Play">
           <div class="screen-header">
             <h2>How to Play</h2>
             <button class="btn-back" data-target="main" type="button">← Back</button>
           </div>
-          <ul class="info-list">
-            <li><strong>Place Nodes:</strong> Click on the soil to extend a glowing hypha filament.</li>
-            <li><strong>Close the Loop:</strong> Click the pulsing starting node, press <code>Enter</code>, or click <em>Close Loop</em> once you have at least 3 nodes.</li>
-            <li><strong>Manage Energy:</strong> Longer filaments consume more energy. Press <code>Z</code> or click <em>Undo</em> to retract a segment and refund its energy.</li>
-            <li><strong>Avoid Rocks:</strong> Navigate around rocky formations while enclosing golden nutrient spores.</li>
-            <li><strong>Score High:</strong> Match the target area closely and conserve energy to earn up to <strong>3 stars</strong> per level.</li>
-          </ul>
+          <p class="screen-subtitle">
+            <strong>Objective:</strong> Enclose the golden nutrient spores inside a valid closed polygon loop
+            while matching the level's target area and respecting your target nodes and energy budget.
+          </p>
+
+          <div class="howto-grid">
+            <div class="howto-card">
+              <h3>Node Placement &amp; Filaments</h3>
+              <p>Click or tap anywhere on the dark soil to place a mycelium node. Each new node automatically draws a glowing hypha filament from the previous node.</p>
+            </div>
+            <div class="howto-card">
+              <h3>Closing the Polygon</h3>
+              <p>With at least 3 nodes placed, click or tap the pulsing start node, press <kbd>Enter</kbd>, or use <em>Close Loop</em> to seal the mycelium loop.</p>
+            </div>
+            <div class="howto-card">
+              <h3>Measuring Area</h3>
+              <p>The HUD continuously measures the enclosed polygon area using the shoelace planimeter formula and compares it against the target area.</p>
+            </div>
+            <div class="howto-card">
+              <h3>Energy Consumption</h3>
+              <p>Longer filaments drain more energy. If you run low, retract segments with <em>Undo</em> (<kbd>Z</kbd>) to refund their exact energy cost.</p>
+            </div>
+            <div class="howto-card">
+              <h3>Rocky Hazards</h3>
+              <p>Navigate carefully around rocky formations. Plan efficient routes that enclose the golden nutrient spores without wasting filament length.</p>
+            </div>
+            <div class="howto-card">
+              <h3>Scoring &amp; Completion</h3>
+              <p>Score combines area accuracy (up to 1000 pts) and remaining energy efficiency (up to 300 pts). Earn <strong>1–3 stars</strong> to complete a level and unlock the next.</p>
+            </div>
+          </div>
+
+          <h3 class="controls-heading">Controls</h3>
+          <div class="controls-grid">
+            <div class="control-group">
+              <h4>Mouse</h4>
+              <ul>
+                <li><strong>Left Click:</strong> Place mycelium node</li>
+                <li><strong>Click Start Node:</strong> Close polygon loop</li>
+                <li><strong>Move Pointer:</strong> Preview next filament</li>
+              </ul>
+            </div>
+            <div class="control-group">
+              <h4>Touch</h4>
+              <ul>
+                <li><strong>Tap Soil:</strong> Place mycelium node</li>
+                <li><strong>Tap Start Node:</strong> Close polygon loop</li>
+                <li><strong>HUD Buttons:</strong> Undo, Close, Reset, Menu</li>
+              </ul>
+            </div>
+            <div class="control-group">
+              <h4>Keyboard</h4>
+              <ul>
+                <li><kbd>Z</kbd> Undo last node / reopen loop</li>
+                <li><kbd>Enter</kbd> Close polygon loop</li>
+                <li><kbd>R</kbd> Reset current level</li>
+                <li><kbd>Esc</kbd> Open / return to Main Menu</li>
+              </ul>
+            </div>
+          </div>
         </section>
 
         <!-- Settings -->
@@ -154,7 +207,13 @@
 
     <footer class="footer-bar">
       <span id="level-name">Spore Clearing</span>
-      <span class="hint">Click: place node · Drag: pan/adjust (later phase) · Z: undo · Enter: close loop · R: reset</span>
+      <div class="key-hints" aria-label="Keyboard controls">
+        <span class="key-hint"><kbd>Click</kbd> Node</span>
+        <span class="key-hint"><kbd>Z</kbd> Undo</span>
+        <span class="key-hint"><kbd>Enter</kbd> Close</span>
+        <span class="key-hint"><kbd>R</kbd> Reset</span>
+        <span class="key-hint"><kbd>Esc</kbd> Menu</span>
+      </div>
     </footer>
   </div>
 
