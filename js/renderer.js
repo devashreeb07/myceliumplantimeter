@@ -1,11 +1,14 @@
 /**
- * HTML5 Canvas renderer with DPR scaling for crisp mycelium visuals.
+ * HTML5 Canvas renderer with DPR scaling and underground botanical visuals.
  */
+
+import { Environment } from "./environment.js";
 
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
+    this.environment = new Environment();
     this.width = 0;
     this.height = 0;
     this.dpr = 1;
@@ -20,22 +23,24 @@ export class Renderer {
     this.canvas.width = Math.floor(this.width * this.dpr);
     this.canvas.height = Math.floor(this.height * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    this.environment.resize(this.width, this.height);
   }
 
-  render(state) {
+  render(state, time = 0) {
     const { ctx, width, height } = this;
     ctx.clearRect(0, 0, width, height);
 
-    this._drawBackground(ctx, width, height);
-    this._drawGrid(ctx, width, height);
+    this.environment.drawBackdrop(ctx, time);
+    this._drawBotanicalGrid(ctx, width, height);
 
     if (state.level) {
       this._drawObstacles(ctx, state.level.obstacles, width, height);
-      this._drawNutrients(ctx, state.level.nutrients, width, height);
+      this._drawNutrients(ctx, state.level.nutrients, width, height, time);
     }
 
     if (state.nodes.length > 0) {
-      this._drawPolygon(ctx, state.nodes, state.closed);
+      this._drawPolygon(ctx, state.nodes, state.closed, time);
       if (!state.closed && state.pointer.inside) {
         this._drawPreviewEdge(
           ctx,
@@ -43,33 +48,24 @@ export class Renderer {
           state.pointer
         );
       }
-      this._drawNodes(ctx, state.nodes, state.closed);
+      this._drawNodes(ctx, state.nodes, state.closed, time);
     }
+
+    this.environment.drawSpores(ctx, time);
 
     if (state.pointer.inside && !state.closed) {
-      this._drawCursor(ctx, state.pointer);
+      this._drawCursor(ctx, state.pointer, time);
     }
+
+    this._drawVignette(ctx, width, height);
   }
 
-  _drawBackground(ctx, width, height) {
-    const gradient = ctx.createRadialGradient(
-      width * 0.5,
-      height * 0.45,
-      Math.min(width, height) * 0.08,
-      width * 0.5,
-      height * 0.5,
-      Math.max(width, height) * 0.72
-    );
-    gradient.addColorStop(0, "#14241e");
-    gradient.addColorStop(1, "#0b1210");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, width, height);
-  }
-
-  _drawGrid(ctx, width, height) {
+  _drawBotanicalGrid(ctx, width, height) {
     const spacing = 48;
     ctx.save();
-    ctx.strokeStyle = "rgba(110, 231, 183, 0.055)";
+
+    // Faint organic lattice lines
+    ctx.strokeStyle = "rgba(110, 231, 183, 0.045)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = spacing; x < width; x += spacing) {
@@ -81,28 +77,56 @@ export class Renderer {
       ctx.lineTo(width, y + 0.5);
     }
     ctx.stroke();
+
+    // Subtle spore node dots at intersections
+    ctx.fillStyle = "rgba(110, 231, 183, 0.14)";
+    for (let x = spacing; x < width; x += spacing) {
+      for (let y = spacing; y < height; y += spacing) {
+        ctx.beginPath();
+        ctx.arc(x + 0.5, y + 0.5, 1.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     ctx.restore();
   }
 
-  _drawNutrients(ctx, nutrients, width, height) {
+  _drawNutrients(ctx, nutrients, width, height, time) {
     ctx.save();
-    for (const n of nutrients) {
+    nutrients.forEach((n, idx) => {
       const x = n.x * width;
       const y = n.y * height;
+      const pulse = 0.72 + 0.28 * Math.sin(time * 2.2 + idx * 1.3);
 
-      const glow = ctx.createRadialGradient(x, y, 2, x, y, n.radius * 2.4);
-      glow.addColorStop(0, "rgba(251, 191, 36, 0.45)");
+      // Pulsing golden aura
+      const glow = ctx.createRadialGradient(
+        x,
+        y,
+        2,
+        x,
+        y,
+        n.radius * (2.6 + pulse * 0.9)
+      );
+      glow.addColorStop(0, "rgba(251, 191, 36, 0.58)");
+      glow.addColorStop(0.5, "rgba(245, 158, 11, 0.18)");
       glow.addColorStop(1, "rgba(251, 191, 36, 0)");
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(x, y, n.radius * 2.4, 0, Math.PI * 2);
+      ctx.arc(x, y, n.radius * (2.6 + pulse * 0.9), 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "#fbbf24";
+      // Outer spore ring
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.35 + pulse * 0.3})`;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(x, y, n.radius * 0.65, 0, Math.PI * 2);
+      ctx.arc(x, y, n.radius * (1.05 + pulse * 0.35), 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Core golden spore
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(x, y, n.radius * 0.62, 0, Math.PI * 2);
       ctx.fill();
-    }
+    });
     ctx.restore();
   }
 
@@ -111,20 +135,52 @@ export class Renderer {
     for (const obs of obstacles) {
       const x = obs.x * width;
       const y = obs.y * height;
-      ctx.fillStyle = "rgba(248, 113, 113, 0.14)";
-      ctx.strokeStyle = "rgba(248, 113, 113, 0.5)";
-      ctx.lineWidth = 1.5;
+      const r = obs.radius;
+
+      // Ground contact shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
       ctx.beginPath();
-      ctx.arc(x, y, obs.radius, 0, Math.PI * 2);
+      ctx.ellipse(x + 3, y + 5, r * 1.04, r * 0.92, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Faceted rocky formation
+      const facets = 8;
+      ctx.beginPath();
+      for (let i = 0; i < facets; i += 1) {
+        const angle = (i / facets) * Math.PI * 2;
+        const wobble = 0.84 + 0.18 * Math.sin(i * 2.4 + x * 0.05);
+        const px = x + Math.cos(angle) * r * wobble;
+        const py = y + Math.sin(angle) * r * wobble;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+      grad.addColorStop(0, "#46524e");
+      grad.addColorStop(0.55, "#26302d");
+      grad.addColorStop(1, "#141a18");
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(248, 113, 113, 0.42)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Subtle mossy ridge highlight
+      ctx.strokeStyle = "rgba(110, 231, 183, 0.28)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(x - r * 0.18, y - r * 0.18, r * 0.45, Math.PI * 1.1, Math.PI * 1.75);
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  _drawPolygon(ctx, nodes, closed) {
+  _drawPolygon(ctx, nodes, closed, time) {
     if (nodes.length < 2) return;
     ctx.save();
+
     ctx.beginPath();
     ctx.moveTo(nodes[0].x, nodes[0].y);
     for (let i = 1; i < nodes.length; i += 1) {
@@ -132,24 +188,39 @@ export class Renderer {
     }
     if (closed) {
       ctx.closePath();
-      ctx.fillStyle = "rgba(110, 231, 183, 0.14)";
+      const fillPulse = 0.12 + 0.04 * Math.sin(time * 2.0);
+      ctx.fillStyle = `rgba(110, 231, 183, ${fillPulse})`;
       ctx.fill();
     }
-    ctx.strokeStyle = "#6ee7b7";
-    ctx.lineWidth = 2.5;
+
+    // Outer bioluminescent filament halo
+    ctx.strokeStyle = "rgba(52, 211, 153, 0.28)";
+    ctx.lineWidth = 8;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
-    ctx.shadowColor = "rgba(110, 231, 183, 0.55)";
-    ctx.shadowBlur = 10;
     ctx.stroke();
+
+    // Main glowing hypha thread
+    ctx.strokeStyle = "#6ee7b7";
+    ctx.lineWidth = 2.6;
+    ctx.shadowColor = "rgba(110, 231, 183, 0.7)";
+    ctx.shadowBlur = 12;
+    ctx.stroke();
+
+    // Fine bright core filament
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(236, 253, 245, 0.75)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
     ctx.restore();
   }
 
   _drawPreviewEdge(ctx, fromNode, toPoint) {
     ctx.save();
     ctx.setLineDash([6, 6]);
-    ctx.strokeStyle = "rgba(110, 231, 183, 0.45)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(110, 231, 183, 0.48)";
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(fromNode.x, fromNode.y);
     ctx.lineTo(toPoint.x, toPoint.y);
@@ -157,10 +228,20 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawNodes(ctx, nodes, closed) {
+  _drawNodes(ctx, nodes, closed, time) {
     ctx.save();
     nodes.forEach((node, index) => {
       const isStart = index === 0 && !closed && nodes.length >= 3;
+      const pulse = isStart ? 0.5 + 0.5 * Math.sin(time * 4) : 0;
+
+      if (isStart) {
+        ctx.strokeStyle = `rgba(167, 243, 208, ${0.4 + pulse * 0.45})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, 11 + pulse * 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       ctx.beginPath();
       ctx.arc(node.x, node.y, isStart ? 7 : 5, 0, Math.PI * 2);
       ctx.fillStyle = isStart ? "#a7f3d0" : "#6ee7b7";
@@ -172,13 +253,46 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawCursor(ctx, pointer) {
+  _drawCursor(ctx, pointer, time) {
     ctx.save();
-    ctx.strokeStyle = "rgba(167, 243, 208, 0.55)";
-    ctx.lineWidth = 1;
+    const glow = ctx.createRadialGradient(
+      pointer.x,
+      pointer.y,
+      1,
+      pointer.x,
+      pointer.y,
+      26
+    );
+    glow.addColorStop(0, "rgba(110, 231, 183, 0.16)");
+    glow.addColorStop(1, "rgba(110, 231, 183, 0)");
+    ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(pointer.x, pointer.y, 10, 0, Math.PI * 2);
+    ctx.arc(pointer.x, pointer.y, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    const r = 9 + Math.sin(time * 3) * 1.2;
+    ctx.strokeStyle = "rgba(167, 243, 208, 0.62)";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(pointer.x, pointer.y, r, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawVignette(ctx, width, height) {
+    ctx.save();
+    const vig = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.5,
+      Math.min(width, height) * 0.34,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.72
+    );
+    vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+    vig.addColorStop(1, "rgba(4, 8, 6, 0.48)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, width, height);
     ctx.restore();
   }
 }

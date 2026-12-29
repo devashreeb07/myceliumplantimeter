@@ -196,13 +196,17 @@ class Game {
     this.ui.btnClose.disabled = this.closed || this.nodes.length < 3;
   }
 
-  _loop() {
-    this.renderer.render({
-      level: this.level,
-      nodes: this.nodes,
-      closed: this.closed,
-      pointer: this.input.pointer,
-    });
+  _loop(timestamp = 0) {
+    const time = timestamp * 0.001;
+    this.renderer.render(
+      {
+        level: this.level,
+        nodes: this.nodes,
+        closed: this.closed,
+        pointer: this.input.pointer,
+      },
+      time
+    );
     this.rafId = window.requestAnimationFrame(this._loop);
   }
 }
