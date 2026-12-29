@@ -49,7 +49,16 @@ export class Renderer {
     if (state.nodes.length > 0) {
       this._drawPolygon(ctx, state.nodes, state.closed, time);
       if (!state.closed && snapped) {
-        this._drawPreviewEdge(ctx, state.nodes[state.nodes.length - 1], snapped);
+        const isSnappingToStart =
+          state.nodes.length >= 3 &&
+          snapped.gx === state.nodes[0].gx &&
+          snapped.gy === state.nodes[0].gy;
+        this._drawPreviewEdge(
+          ctx,
+          state.nodes[state.nodes.length - 1],
+          snapped,
+          isSnappingToStart
+        );
       }
       this._drawNodes(ctx, state.nodes, state.closed, time);
     }
@@ -216,42 +225,79 @@ export class Renderer {
 
     // Fine bright core filament
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = "rgba(236, 253, 245, 0.75)";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(236, 253, 245, 0.78)";
+    ctx.lineWidth = 1.1;
     ctx.stroke();
+
+    // Travelling bioluminescent pulse beads along completed connections
+    const segCount = closed ? nodes.length : nodes.length - 1;
+    for (let i = 0; i < segCount; i += 1) {
+      const a = nodes[i];
+      const b = nodes[(i + 1) % nodes.length];
+      const t = (time * 0.65 + i * 0.27) % 1;
+      const px = a.x + (b.x - a.x) * t;
+      const py = a.y + (b.y - a.y) * t;
+
+      const bead = ctx.createRadialGradient(px, py, 0, px, py, 7);
+      bead.addColorStop(0, "rgba(236, 253, 245, 0.92)");
+      bead.addColorStop(0.5, "rgba(110, 231, 183, 0.45)");
+      bead.addColorStop(1, "rgba(110, 231, 183, 0)");
+      ctx.fillStyle = bead;
+      ctx.beginPath();
+      ctx.arc(px, py, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
   }
 
-  _drawPreviewEdge(ctx, fromNode, toPoint) {
+  _drawPreviewEdge(ctx, fromNode, toPoint, isClosing = false) {
     ctx.save();
-    ctx.setLineDash([6, 6]);
-    ctx.strokeStyle = "rgba(110, 231, 183, 0.48)";
-    ctx.lineWidth = 1.6;
+    ctx.setLineDash(isClosing ? [4, 4] : [6, 6]);
+    ctx.strokeStyle = isClosing
+      ? "rgba(253, 224, 71, 0.85)"
+      : "rgba(110, 231, 183, 0.56)";
+    ctx.lineWidth = isClosing ? 2.4 : 1.8;
     ctx.beginPath();
     ctx.moveTo(fromNode.x, fromNode.y);
     ctx.lineTo(toPoint.x, toPoint.y);
     ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (isClosing) {
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.65)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(toPoint.x, toPoint.y, 16, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
   _drawNodes(ctx, nodes, closed, time) {
     ctx.save();
+    const lastIndex = nodes.length - 1;
     nodes.forEach((node, index) => {
       const isStart = index === 0 && !closed && nodes.length >= 3;
-      const pulse = isStart ? 0.5 + 0.5 * Math.sin(time * 4) : 0;
+      const isActive = !closed && index === lastIndex;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 4);
 
       if (isStart) {
-        ctx.strokeStyle = `rgba(167, 243, 208, ${0.4 + pulse * 0.45})`;
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = `rgba(167, 243, 208, ${0.42 + pulse * 0.48})`;
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.arc(node.x, node.y, 11 + pulse * 4, 0, Math.PI * 2);
         ctx.stroke();
+      } else if (isActive) {
+        ctx.fillStyle = `rgba(110, 231, 183, ${0.18 + pulse * 0.14})`;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, 12, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       ctx.beginPath();
-      ctx.arc(node.x, node.y, isStart ? 7 : 5, 0, Math.PI * 2);
-      ctx.fillStyle = isStart ? "#a7f3d0" : "#6ee7b7";
+      ctx.arc(node.x, node.y, isStart ? 7 : isActive ? 6 : 5, 0, Math.PI * 2);
+      ctx.fillStyle = isStart ? "#a7f3d0" : isActive ? "#ecfdf5" : "#6ee7b7";
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = "#0b1210";
