@@ -562,6 +562,76 @@ kbd {
   border-color: transparent;
 }
 
+.results-card {
+  width: min(440px, 92%);
+  padding: 26px 28px;
+  border-radius: 16px;
+  background: rgba(14, 24, 20, 0.96);
+  border: 1px solid rgba(110, 231, 183, 0.3);
+  text-align: center;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+}
+
+.results-card h2 {
+  margin: 4px 0 6px;
+  font-size: 1.5rem;
+  color: #ecfdf5;
+}
+
+.results-stars {
+  font-size: 2rem;
+  letter-spacing: 0.14em;
+  color: var(--accent-amber);
+  margin-bottom: 16px;
+  text-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
+}
+
+.results-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.result-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(8, 14, 12, 0.7);
+  border: 1px solid var(--border-subtle);
+}
+
+.result-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.result-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #ecfdf5;
+  font-variant-numeric: tabular-nums;
+}
+
+.results-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.results-actions .btn-primary {
+  grid-column: 1 / -1;
+  padding: 11px 14px;
+  font-weight: 600;
+  color: #062118;
+  background: linear-gradient(135deg, #6ee7b7, #34d399);
+  border-color: transparent;
+}
+
 .footer-bar {
   display: flex;
   align-items: center;

@@ -85,6 +85,48 @@
         </div>
       </div>
 
+      <!-- Results Overlay -->
+      <div id="results-overlay" class="pause-overlay hidden" role="dialog" aria-label="Level Results">
+        <div class="results-card">
+          <div id="results-badge" class="menu-badge">Level Complete</div>
+          <h2 id="results-title">Spore Clearing</h2>
+          <div id="results-stars" class="results-stars">★★★</div>
+
+          <div class="results-grid">
+            <div class="result-stat">
+              <span class="result-label">Final Score</span>
+              <span id="res-score" class="result-value">0</span>
+            </div>
+            <div class="result-stat">
+              <span class="result-label">Accuracy</span>
+              <span id="res-accuracy" class="result-value">0%</span>
+            </div>
+            <div class="result-stat">
+              <span class="result-label">Measured Area</span>
+              <span id="res-area" class="result-value">0 u²</span>
+            </div>
+            <div class="result-stat">
+              <span class="result-label">Filament Length</span>
+              <span id="res-length" class="result-value">0 u</span>
+            </div>
+            <div class="result-stat">
+              <span class="result-label">Completion Time</span>
+              <span id="res-time" class="result-value">00:00</span>
+            </div>
+            <div class="result-stat">
+              <span class="result-label">Remaining Time</span>
+              <span id="res-remaining" class="result-value">02:00</span>
+            </div>
+          </div>
+
+          <div class="results-actions">
+            <button id="btn-results-next" class="btn-primary" type="button">Next Level</button>
+            <button id="btn-results-retry" type="button">Retry</button>
+            <button id="btn-results-menu" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Screen Overlays -->
       <div id="menu-backdrop" class="menu-backdrop">
         <!-- Main Menu -->

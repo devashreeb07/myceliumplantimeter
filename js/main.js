@@ -56,6 +56,19 @@ class Game {
       score: document.getElementById("hud-score"),
       toast: document.getElementById("status-toast"),
       pauseOverlay: document.getElementById("pause-overlay"),
+      resultsOverlay: document.getElementById("results-overlay"),
+      resultsBadge: document.getElementById("results-badge"),
+      resultsTitle: document.getElementById("results-title"),
+      resultsStars: document.getElementById("results-stars"),
+      resScore: document.getElementById("res-score"),
+      resAccuracy: document.getElementById("res-accuracy"),
+      resArea: document.getElementById("res-area"),
+      resLength: document.getElementById("res-length"),
+      resTime: document.getElementById("res-time"),
+      resRemaining: document.getElementById("res-remaining"),
+      btnResultsNext: document.getElementById("btn-results-next"),
+      btnResultsRetry: document.getElementById("btn-results-retry"),
+      btnResultsMenu: document.getElementById("btn-results-menu"),
       btnMenu: document.getElementById("btn-menu"),
       btnUndo: document.getElementById("btn-undo"),
       btnClear: document.getElementById("btn-clear"),
@@ -167,6 +180,18 @@ class Game {
     });
     this.ui.btnPauseMenu.addEventListener("click", () => {
       this.setPaused(false);
+      this.menu.open("main", this.progress);
+    });
+    this.ui.btnResultsNext.addEventListener("click", () => {
+      this.ui.resultsOverlay.classList.add("hidden");
+      this.loadLevel(this.levelIndex + 1);
+    });
+    this.ui.btnResultsRetry.addEventListener("click", () => {
+      this.ui.resultsOverlay.classList.add("hidden");
+      this.resetLevel();
+    });
+    this.ui.btnResultsMenu.addEventListener("click", () => {
+      this.ui.resultsOverlay.classList.add("hidden");
       this.menu.open("main", this.progress);
     });
 
@@ -373,10 +398,15 @@ class Game {
     this.edgeCosts.push(closingCost);
     this.closed = true;
 
+    const collectedCount = this.getEnclosedSporesCount();
+    const totalSpores = this.level.nutrients.length;
     const result = calculateScore({
       measuredArea: this.getCurrentArea(),
       targetArea: this.getTargetArea(),
       energyRemainingRatio: this.energy.getRatio(),
+      collectedSpores: collectedCount,
+      totalSpores,
+      hazardCount: violatedHazards.size,
       toleranceRatio: this.level.toleranceRatio,
     });
 
@@ -388,6 +418,25 @@ class Game {
     );
 
     const accuracyPct = Math.round(result.accuracy * 100);
+    const timeLimit = (this.levelIndex + 2) * 60; // 120s, 180s, 240s
+    const remainingSecs = Math.max(0, timeLimit - this.elapsedSeconds);
+    const starText = "★".repeat(result.stars) + "☆".repeat(3 - result.stars);
+
+    this.ui.resultsBadge.textContent = result.passed ? "Level Complete" : "Try Again";
+    this.ui.resultsTitle.textContent = this.level.name;
+    this.ui.resultsStars.textContent = starText;
+    this.ui.resScore.textContent = String(result.total);
+    this.ui.resAccuracy.textContent = `${accuracyPct}%`;
+    this.ui.resArea.textContent = `${this.getCurrentArea().toFixed(1)} / ${this.getTargetArea()} u²`;
+    this.ui.resLength.textContent = `${totalLength.toFixed(1)} u`;
+    this.ui.resTime.textContent = this.formatTimer(this.elapsedSeconds);
+    this.ui.resRemaining.textContent = this.formatTimer(remainingSecs);
+    this.ui.btnResultsNext.classList.toggle(
+      "hidden",
+      !result.passed || this.levelIndex >= getLevelCount() - 1
+    );
+    this.ui.resultsOverlay.classList.remove("hidden");
+
     this.setToast(
       `Loop closed! Accuracy: ${accuracyPct}% · Score: ${result.total} · Stars: ${result.stars}/3`
     );
@@ -403,6 +452,7 @@ class Game {
     this.elapsedSeconds = 0;
     this.lastTimerText = "00:00";
     this.ui.pauseOverlay.classList.add("hidden");
+    this.ui.resultsOverlay.classList.add("hidden");
     this.ui.btnPause.textContent = "Pause";
     this.energy.reset(this.level.energyBudget);
     this.setToast("Board cleared. Place mycelium nodes to begin.");

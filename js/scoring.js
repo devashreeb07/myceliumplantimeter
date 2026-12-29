@@ -20,20 +20,33 @@ export function calculateScore({
   measuredArea,
   targetArea,
   energyRemainingRatio,
+  collectedSpores = 0,
+  totalSpores = 0,
+  hazardCount = 0,
   toleranceRatio = 0.15,
 }) {
   const accuracy = calculateAccuracy(measuredArea, targetArea);
   const accuracyPoints = Math.round(accuracy * 1000);
+  const sporeRatio = totalSpores > 0 ? collectedSpores / totalSpores : 1;
+  const sporeBonus = Math.round(Math.max(0, Math.min(1, sporeRatio)) * 400);
   const efficiencyBonus = Math.round(
     Math.max(0, Math.min(1, energyRemainingRatio)) * 300
   );
-  const stars = calculateStars(accuracy, toleranceRatio);
+  const hazardPenalty = Math.max(0, hazardCount) * 200;
+  const total = Math.max(
+    0,
+    accuracyPoints + sporeBonus + efficiencyBonus - hazardPenalty
+  );
+  const stars =
+    hazardCount > 0 ? 0 : calculateStars(accuracy, toleranceRatio);
 
   return {
     accuracy,
     accuracyPoints,
+    sporeBonus,
     efficiencyBonus,
-    total: accuracyPoints + efficiencyBonus,
+    hazardPenalty,
+    total,
     stars,
     passed: stars > 0,
   };
