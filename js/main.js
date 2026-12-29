@@ -9,6 +9,7 @@ import { getLevelByIndex, getLevelCount } from "./levels.js";
 import { EnergyManager } from "./energy.js";
 import { calculateScore } from "./scoring.js";
 import { ProgressStorage } from "./storage.js";
+import { MenuController } from "./menu.js";
 
 class Game {
   constructor() {
@@ -26,6 +27,7 @@ class Game {
     this.closed = false;
     this.lastScore = 0;
     this.rafId = null;
+    this.settings = { showGrid: true, showSpores: true };
 
     this.ui = {
       level: document.getElementById("hud-level"),
@@ -35,16 +37,43 @@ class Game {
       area: document.getElementById("hud-area"),
       score: document.getElementById("hud-score"),
       toast: document.getElementById("status-toast"),
+      btnMenu: document.getElementById("btn-menu"),
       btnUndo: document.getElementById("btn-undo"),
       btnClose: document.getElementById("btn-close"),
       btnReset: document.getElementById("btn-reset"),
     };
 
+    this.menu = new MenuController({
+      onStartGame: () => {
+        const nextIndex = Math.min(
+          this.progress.unlockedLevel || 0,
+          getLevelCount() - 1
+        );
+        this.loadLevel(nextIndex);
+      },
+      onSelectLevel: (index) => this.loadLevel(index),
+      onSettingsChange: (nextSettings) => {
+        this.settings = nextSettings;
+      },
+      onResetProgress: () => {
+        this.progress = this.storage.reset();
+        this.menu.updateProgress(this.progress);
+      },
+    });
+
     this.input = new InputHandler(this.canvas, {
-      onPlaceNode: (point) => this.handlePlaceNode(point),
-      onUndo: () => this.undoNode(),
-      onCloseLoop: () => this.closeLoop(),
-      onReset: () => this.resetLevel(),
+      onPlaceNode: (point) => {
+        if (!this.menu.isOpen()) this.handlePlaceNode(point);
+      },
+      onUndo: () => {
+        if (!this.menu.isOpen()) this.undoNode();
+      },
+      onCloseLoop: () => {
+        if (!this.menu.isOpen()) this.closeLoop();
+      },
+      onReset: () => {
+        if (!this.menu.isOpen()) this.resetLevel();
+      },
     });
 
     this._onResize = this._onResize.bind(this);
@@ -56,13 +85,32 @@ class Game {
     this.input.attach();
     window.addEventListener("resize", this._onResize);
 
+    this.ui.btnMenu.addEventListener("click", () => {
+      this.menu.open("main", this.progress);
+    });
     this.ui.btnUndo.addEventListener("click", () => this.undoNode());
     this.ui.btnClose.addEventListener("click", () => this.closeLoop());
     this.ui.btnReset.addEventListener("click", () => this.resetLevel());
 
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        if (this.menu.isOpen()) this.menu.showScreen("main");
+        else this.menu.open("main", this.progress);
+      }
+    });
+
+    this.menu.attach();
     this.updateHUD();
-    this.setToast("Click on the canvas to place mycelium nodes and trace a closed loop.");
+    this.menu.open("main", this.progress);
     this.rafId = window.requestAnimationFrame(this._loop);
+  }
+
+  loadLevel(index) {
+    this.levelIndex = Math.max(0, Math.min(index, getLevelCount() - 1));
+    this.level = getLevelByIndex(this.levelIndex);
+    this.menu.close();
+    this.resetLevel();
+    this.setToast(`${this.level.name}: click to place mycelium nodes and trace a closed loop.`);
   }
 
   _onResize() {
@@ -204,6 +252,7 @@ class Game {
         nodes: this.nodes,
         closed: this.closed,
         pointer: this.input.pointer,
+        settings: this.settings,
       },
       time
     );

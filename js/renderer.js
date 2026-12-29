@@ -32,7 +32,9 @@ export class Renderer {
     ctx.clearRect(0, 0, width, height);
 
     this.environment.drawBackdrop(ctx, time);
-    this._drawBotanicalGrid(ctx, width, height);
+    if (state.settings?.showGrid !== false) {
+      this._drawBotanicalGrid(ctx, width, height);
+    }
 
     if (state.level) {
       this._drawObstacles(ctx, state.level.obstacles, width, height);
@@ -51,7 +53,9 @@ export class Renderer {
       this._drawNodes(ctx, state.nodes, state.closed, time);
     }
 
-    this.environment.drawSpores(ctx, time);
+    if (state.settings?.showSpores !== false) {
+      this.environment.drawSpores(ctx, time);
+    }
 
     if (state.pointer.inside && !state.closed) {
       this._drawCursor(ctx, state.pointer, time);

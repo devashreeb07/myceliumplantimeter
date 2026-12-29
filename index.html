@@ -37,6 +37,7 @@
       </div>
 
       <div class="hud-actions">
+        <button id="btn-menu" type="button" title="Return to main menu (Esc)">Menu</button>
         <button id="btn-undo" type="button" title="Undo last node (Z)">Undo</button>
         <button id="btn-close" type="button" title="Close loop (Enter)">Close Loop</button>
         <button id="btn-reset" type="button" title="Reset level (R)">Reset</button>
@@ -46,8 +47,108 @@
     <main class="stage">
       <canvas id="game-canvas" aria-label="Mycelium Planimeter game board"></canvas>
 
-      <div id="status-toast" class="toast" role="status" aria-live="polite">
+      <div id="status-toast" class="toast hidden" role="status" aria-live="polite">
         Click on the canvas to place mycelium nodes and trace a closed loop.
+      </div>
+
+      <!-- Screen Overlays -->
+      <div id="menu-backdrop" class="menu-backdrop">
+        <!-- Main Menu -->
+        <section id="screen-main" class="screen-card" aria-label="Main Menu">
+          <div class="menu-badge">Underground Botanical Puzzle</div>
+          <h2 class="menu-title">Mycelium Planimeter</h2>
+          <p class="menu-desc">
+            Guide bioluminescent hyphae through dark soil, enclose golden nutrient spores,
+            and measure the exact target area using the shoelace planimeter.
+          </p>
+
+          <div class="progress-strip">
+            <div class="progress-item">
+              <span class="progress-value" id="menu-completed">0 / 3</span>
+              <span class="progress-label">Completed</span>
+            </div>
+            <div class="progress-item">
+              <span class="progress-value" id="menu-stars">0 / 9</span>
+              <span class="progress-label">Stars</span>
+            </div>
+            <div class="progress-item">
+              <span class="progress-value" id="menu-total-score">0</span>
+              <span class="progress-label">Total Score</span>
+            </div>
+          </div>
+
+          <div class="menu-buttons">
+            <button id="btn-start-game" class="btn-primary" type="button">Start Game</button>
+            <button id="btn-open-levels" type="button">Level Selection</button>
+            <button id="btn-open-howto" type="button">How to Play</button>
+            <button id="btn-open-settings" type="button">Settings</button>
+            <button id="btn-open-about" type="button">About</button>
+          </div>
+        </section>
+
+        <!-- Level Selection -->
+        <section id="screen-levels" class="screen-card hidden" aria-label="Level Selection">
+          <div class="screen-header">
+            <h2>Level Selection</h2>
+            <button class="btn-back" data-target="main" type="button">← Back</button>
+          </div>
+          <p class="screen-subtitle">Choose an unlocked clearing to cultivate and measure.</p>
+          <div id="level-grid" class="level-grid"></div>
+        </section>
+
+        <!-- How to Play -->
+        <section id="screen-howto" class="screen-card hidden" aria-label="How to Play">
+          <div class="screen-header">
+            <h2>How to Play</h2>
+            <button class="btn-back" data-target="main" type="button">← Back</button>
+          </div>
+          <ul class="info-list">
+            <li><strong>Place Nodes:</strong> Click on the soil to extend a glowing hypha filament.</li>
+            <li><strong>Close the Loop:</strong> Click the pulsing starting node, press <code>Enter</code>, or click <em>Close Loop</em> once you have at least 3 nodes.</li>
+            <li><strong>Manage Energy:</strong> Longer filaments consume more energy. Press <code>Z</code> or click <em>Undo</em> to retract a segment and refund its energy.</li>
+            <li><strong>Avoid Rocks:</strong> Navigate around rocky formations while enclosing golden nutrient spores.</li>
+            <li><strong>Score High:</strong> Match the target area closely and conserve energy to earn up to <strong>3 stars</strong> per level.</li>
+          </ul>
+        </section>
+
+        <!-- Settings -->
+        <section id="screen-settings" class="screen-card hidden" aria-label="Settings">
+          <div class="screen-header">
+            <h2>Settings</h2>
+            <button class="btn-back" data-target="main" type="button">← Back</button>
+          </div>
+          <div class="settings-list">
+            <label class="setting-row">
+              <span>Show Botanical Grid</span>
+              <input id="setting-grid" type="checkbox" checked />
+            </label>
+            <label class="setting-row">
+              <span>Ambient Drifting Spores</span>
+              <input id="setting-spores" type="checkbox" checked />
+            </label>
+            <div class="setting-row danger-zone">
+              <span>Reset Saved Progress</span>
+              <button id="btn-reset-progress" class="btn-danger" type="button">Reset Data</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- About -->
+        <section id="screen-about" class="screen-card hidden" aria-label="About">
+          <div class="screen-header">
+            <h2>About</h2>
+            <button class="btn-back" data-target="main" type="button">← Back</button>
+          </div>
+          <p class="menu-desc">
+            <strong>Mycelium Planimeter</strong> blends geometric planimetry with a bioluminescent
+            underground forest aesthetic. Built with HTML5 Canvas, CSS3, and modular ES6 JavaScript.
+          </p>
+          <p class="about-meta">
+            Architecture: <code>main</code> · <code>menu</code> · <code>renderer</code> ·
+            <code>environment</code> · <code>input</code> · <code>geometry</code> ·
+            <code>levels</code> · <code>energy</code> · <code>scoring</code> · <code>storage</code>
+          </p>
+        </section>
       </div>
     </main>
 
